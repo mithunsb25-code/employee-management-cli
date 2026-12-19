@@ -1,3 +1,4 @@
+
 # Employee Data Management CLI
 
 ## 1. Project Description
@@ -22,10 +23,37 @@ The application supports the following operations:
 - Export employee records to CSV.
 - Automatically save employee records to JSON.
 - Automatically load previously saved employee records.
-- Validate user input.
-- Handle expected exceptions.
+- Validate employee details and user input.
 - Maintain application logs.
+- Handle expected exceptions.
+- Support older employee records with default values for newly introduced fields.
 - Run automated tests using unittest.
+
+### Employee Information
+
+Each employee record contains:
+
+- Employee ID
+- Name
+- Age
+- Department
+- Position
+- Salary
+- Email
+- Date of Joining
+- Employment Type
+- Employment Status
+
+Employment types:
+- Full-time
+- Part-time
+- Contract
+- Intern
+
+Employment statuses:
+- Active
+- On Leave
+- Resigned
 
 ## 3. Technologies Used
 
@@ -33,6 +61,7 @@ The application supports the following operations:
 - JSON
 - CSV
 - Regular Expressions (re)
+- datetime
 - Logging
 - OS module
 - unittest
@@ -112,6 +141,9 @@ Department: Engineering
 Position: Python Developer
 Salary: 45000
 Email: rahul@example.com
+Date of Joining: 2024-06-10
+Employment Type: Full-time
+Employment Status: Active
 ```
 
 ## 8. Permanent Data Storage
@@ -128,6 +160,7 @@ The application automatically:
 - Saves records when an employee is added.
 - Saves changes when an employee is updated.
 - Saves changes when an employee is deleted.
+- Provides default values for new fields when loading older employee records.
 
 This ensures that employee records remain available even after closing and reopening the application.
 
@@ -154,6 +187,8 @@ File location:
 ```text
 exports/employees.csv
 ```
+
+Both export formats support all ten employee fields.
 
 ## 10. Logging
 
@@ -184,22 +219,28 @@ To run the automated tests, execute:
 python -m unittest discover -s tests -v
 ```
 
-The test suite covers:
+The test suite contains 18 automated tests covering:
 
 - Employee addition.
-- Duplicate ID validation.
+- Duplicate employee ID validation.
 - Employee searching.
 - Searching for missing employees.
 - Employee updating.
+- Updating employment details.
 - Employee deletion.
 - Deletion cancellation.
 - Employee filtering.
 - Positive integer validation.
 - Email validation.
+- Valid date input.
+- Invalid date validation.
+- Employment type validation.
+- Employment status validation.
+- Loading older employee records.
+- JSON export.
+- CSV export.
 
-Currently, 10 automated tests are implemented.
-
-All 10 tests have passed successfully.
+**Test Results:** All 18 automated tests passed successfully.
 
 ## 12. Known Limitations
 
@@ -214,15 +255,14 @@ All 10 tests have passed successfully.
 Possible improvements include:
 
 - Separating application logic into multiple Python modules.
-- Adding more automated tests.
-- Improving input validation.
+- Improving test coverage.
 - Introducing database integration.
 - Adding a graphical user interface.
 - Implementing employee authentication and access control.
 
 ## 14. Conclusion
 
-This project demonstrates practical Python programming concepts, including functions, lists, dictionaries, modules, file handling, JSON and CSV processing, input validation, exception handling, logging, and automated testing.
+This project demonstrates practical Python programming concepts, including functions, lists, dictionaries, modules, file handling, JSON and CSV processing, input validation, exception handling, logging, date validation, and automated testing.
 
 It also demonstrates permanent data storage and the development of a menu-driven command-line application.
 

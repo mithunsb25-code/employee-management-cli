@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import re
+from datetime import date
 
 # ==========================================
 # EMPLOYEE DATA MANAGEMENT CLI
@@ -19,6 +20,24 @@ employees = []
 
 DATA_FILE = os.path.join("data", "employees.json")
 
+# Employment options
+EMPLOYMENT_TYPES = (
+    "Full-time",
+    "Part-time",
+    "Contract",
+    "Intern"
+)
+
+EMPLOYMENT_STATUSES = (
+    "Active",
+    "On Leave",
+    "Resigned"
+)
+
+# Defaults for records created before these fields were introduced
+NOT_RECORDED = "Not recorded"
+NOT_SPECIFIED = "Not specified"
+
 # Email validation pattern
 EMAIL_PATTERN = (
     r"^[A-Za-z0-9_%+-]+"
@@ -29,6 +48,10 @@ EMAIL_PATTERN = (
     r"(?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$"
 )
 
+
+# ==========================================
+# 1. PERMANENT DATA STORAGE
+# ==========================================
 
 def load_employees():
     """Load and validate employee records from JSON storage."""
@@ -63,12 +86,13 @@ def load_employees():
                     "An employee record is missing required fields."
                 )
 
-            # Validate text fields
+            # Validate existing text fields
             text_fields = (
                 "id", "name", "department", "position", "email"
             )
 
             for field in text_fields:
+
                 if (
                     not isinstance(employee[field], str)
                     or not employee[field].strip()
@@ -97,6 +121,7 @@ def load_employees():
                 or isinstance(salary, bool)
                 or salary < 0
                 or salary == float("inf")
+                or salary == float("-inf")
                 or salary != salary
             ):
                 raise ValueError(
@@ -107,6 +132,91 @@ def load_employees():
             if not re.fullmatch(EMAIL_PATTERN, employee["email"]):
                 raise ValueError(
                     "An employee record contains an invalid email."
+                )
+
+            # --------------------------------------
+            # COMPATIBILITY WITH OLDER EMPLOYEE DATA
+            # --------------------------------------
+
+            # Existing records may not have the new fields.
+            # Add transparent defaults instead of deleting records.
+
+            employee.setdefault(
+                "date_of_joining",
+                NOT_RECORDED
+            )
+
+            employee.setdefault(
+                "employment_type",
+                NOT_SPECIFIED
+            )
+
+            employee.setdefault(
+                "employment_status",
+                NOT_SPECIFIED
+            )
+
+            # Handle older records with empty new fields
+            if not employee["date_of_joining"]:
+                employee["date_of_joining"] = NOT_RECORDED
+
+            if not employee["employment_type"]:
+                employee["employment_type"] = NOT_SPECIFIED
+
+            if not employee["employment_status"]:
+                employee["employment_status"] = NOT_SPECIFIED
+
+            # Validate date of joining
+            joining_date = employee["date_of_joining"]
+
+            if not isinstance(joining_date, str):
+                raise ValueError(
+                    "Employee joining date must be text."
+                )
+
+            if joining_date != NOT_RECORDED:
+
+                try:
+                    parsed_date = date.fromisoformat(joining_date)
+
+                    if parsed_date.isoformat() != joining_date:
+                        raise ValueError
+
+                    if parsed_date > date.today():
+                        raise ValueError
+
+                except ValueError:
+                    raise ValueError(
+                        "Employee joining date must be a valid "
+                        "past or present date in YYYY-MM-DD format."
+                    )
+
+            # Validate employment type
+            employment_type = employee["employment_type"]
+
+            if (
+                not isinstance(employment_type, str)
+                or (
+                    employment_type not in EMPLOYMENT_TYPES
+                    and employment_type != NOT_SPECIFIED
+                )
+            ):
+                raise ValueError(
+                    "Invalid employee employment type."
+                )
+
+            # Validate employment status
+            employment_status = employee["employment_status"]
+
+            if (
+                not isinstance(employment_status, str)
+                or (
+                    employment_status not in EMPLOYMENT_STATUSES
+                    and employment_status != NOT_SPECIFIED
+                )
+            ):
+                raise ValueError(
+                    "Invalid employee employment status."
                 )
 
         # Check for duplicate employee IDs
@@ -192,7 +302,7 @@ def save_employees(employees):
 
 
 # ==========================================
-# 1. LOGGING CONFIGURATION
+# 2. LOGGING CONFIGURATION
 # ==========================================
 
 def setup_logging():
@@ -221,18 +331,18 @@ def setup_logging():
 
 
 # ==========================================
-# 2. DISPLAY APPLICATION TITLE
+# 3. DISPLAY APPLICATION TITLE
 # ==========================================
 
 def display_title():
 
-    print("\n" + "=" * 45)
-    print("       EMPLOYEE MANAGEMENT SYSTEM")
-    print("=" * 45)
+    print("\n" + "=" * 50)
+    print("           EMPLOYEE MANAGEMENT SYSTEM")
+    print("=" * 50)
 
 
 # ==========================================
-# 3. DISPLAY APPLICATION MENU
+# 4. DISPLAY APPLICATION MENU
 # ==========================================
 
 def display_menu():
@@ -249,7 +359,7 @@ def display_menu():
 
 
 # ==========================================
-# 4. INPUT VALIDATION FUNCTIONS
+# 5. INPUT VALIDATION FUNCTIONS
 # ==========================================
 
 def get_valid_name(prompt):
@@ -297,7 +407,11 @@ def get_non_negative_number(prompt):
         try:
             value = float(input(prompt))
 
-            if value >= 0 and value != float("inf"):
+            if (
+                value >= 0
+                and value != float("inf")
+                and value != float("-inf")
+            ):
                 return value
 
             print(
@@ -326,14 +440,128 @@ def get_non_empty_input(prompt):
 
 
 # ==========================================
-# 5. GET VALID EMAIL
+# 6. DATE OF JOINING VALIDATION
+# ==========================================
+
+def get_valid_date(prompt):
+
+    while True:
+
+        value = input(prompt).strip()
+
+        try:
+            joining_date = date.fromisoformat(value)
+
+            if joining_date.isoformat() != value:
+                raise ValueError
+
+            if joining_date > date.today():
+
+                print(
+                    "Error: Joining date cannot be in the future."
+                )
+
+                continue
+
+            return value
+
+        except ValueError:
+
+            print(
+                "Error: Enter a valid date in YYYY-MM-DD format."
+            )
+
+
+def get_optional_date(prompt):
+
+    while True:
+
+        value = input(prompt).strip()
+
+        if not value:
+            return None
+
+        try:
+            joining_date = date.fromisoformat(value)
+
+            if joining_date.isoformat() != value:
+                raise ValueError
+
+            if joining_date > date.today():
+
+                print(
+                    "Error: Joining date cannot be in the future."
+                )
+
+                continue
+
+            return value
+
+        except ValueError:
+
+            print(
+                "Error: Enter a valid date in YYYY-MM-DD format."
+            )
+
+
+# ==========================================
+# 7. EMPLOYMENT TYPE AND STATUS VALIDATION
+# ==========================================
+
+def get_valid_choice(prompt, options):
+
+    print("\nAvailable options:")
+
+    for option in options:
+        print(f"- {option}")
+
+    while True:
+
+        value = get_non_empty_input(prompt)
+
+        for option in options:
+
+            if value.casefold() == option.casefold():
+                return option
+
+        print(
+            "Error: Please choose one of the listed options."
+        )
+
+
+def get_optional_choice(prompt, options):
+
+    print("\nAvailable options:")
+
+    for option in options:
+        print(f"- {option}")
+
+    while True:
+
+        value = input(prompt).strip()
+
+        if not value:
+            return None
+
+        for option in options:
+
+            if value.casefold() == option.casefold():
+                return option
+
+        print(
+            "Error: Please choose one of the listed options."
+        )
+
+
+# ==========================================
+# 8. GET VALID EMAIL
 # ==========================================
 
 def get_valid_email():
 
     while True:
 
-        email = get_non_empty_input("Enter email: ")
+        email = get_non_empty_input("Enter work email: ")
 
         if re.fullmatch(EMAIL_PATTERN, email):
             return email
@@ -344,7 +572,7 @@ def get_valid_email():
 
 
 # ==========================================
-# 6. OPTIONAL INPUT FUNCTIONS FOR UPDATING
+# 9. OPTIONAL INPUT FUNCTIONS FOR UPDATING
 # ==========================================
 
 def get_optional_text(prompt):
@@ -412,7 +640,11 @@ def get_optional_non_negative_number(prompt):
         try:
             number = float(value)
 
-            if number >= 0 and number != float("inf"):
+            if (
+                number >= 0
+                and number != float("inf")
+                and number != float("-inf")
+            ):
                 return number
 
             print(
@@ -444,7 +676,41 @@ def get_optional_email(prompt):
 
 
 # ==========================================
-# 7. ADD EMPLOYEE
+# 10. DISPLAY EMPLOYEE DETAILS
+# ==========================================
+
+def display_employee(employee):
+
+    print("\n" + "-" * 45)
+
+    print(f"Employee ID       : {employee['id']}")
+    print(f"Full Name         : {employee['name']}")
+    print(f"Age               : {employee['age']}")
+    print(f"Department        : {employee['department']}")
+    print(f"Position          : {employee['position']}")
+    print(f"Salary            : {employee['salary']}")
+    print(f"Work Email        : {employee['email']}")
+
+    print(
+        f"Date of Joining   : "
+        f"{employee.get('date_of_joining', NOT_RECORDED)}"
+    )
+
+    print(
+        f"Employment Type   : "
+        f"{employee.get('employment_type', NOT_SPECIFIED)}"
+    )
+
+    print(
+        f"Employment Status : "
+        f"{employee.get('employment_status', NOT_SPECIFIED)}"
+    )
+
+    print("-" * 45)
+
+
+# ==========================================
+# 11. ADD EMPLOYEE
 # ==========================================
 
 def add_employee(employees):
@@ -470,7 +736,7 @@ def add_employee(employees):
             "Error: This employee ID already exists."
         )
 
-    # Collect employee information
+    # Collect existing employee information
     name = get_valid_name("Enter employee name: ")
 
     age = get_positive_integer("Enter employee age: ")
@@ -489,6 +755,21 @@ def add_employee(employees):
 
     email = get_valid_email()
 
+    # Collect new employee information
+    date_of_joining = get_valid_date(
+        "Enter date of joining (YYYY-MM-DD): "
+    )
+
+    employment_type = get_valid_choice(
+        "Enter employment type: ",
+        EMPLOYMENT_TYPES
+    )
+
+    employment_status = get_valid_choice(
+        "Enter employment status: ",
+        EMPLOYMENT_STATUSES
+    )
+
     # Create employee dictionary
     employee = {
         "id": employee_id,
@@ -497,7 +778,10 @@ def add_employee(employees):
         "department": department,
         "position": position,
         "salary": salary,
-        "email": email
+        "email": email,
+        "date_of_joining": date_of_joining,
+        "employment_type": employment_type,
+        "employment_status": employment_status
     }
 
     # Add employee to list
@@ -527,16 +811,12 @@ def add_employee(employees):
     print("\nEmployee added successfully!")
 
     print("\nEmployee Details:")
-    print("-" * 30)
 
-    for key, value in employee.items():
-        print(f"{key.capitalize()}: {value}")
-
-    print("-" * 30)
+    display_employee(employee)
 
 
 # ==========================================
-# 8. VIEW ALL EMPLOYEES
+# 12. VIEW ALL EMPLOYEES
 # ==========================================
 
 def view_all_employees(employees):
@@ -549,18 +829,7 @@ def view_all_employees(employees):
         return
 
     for employee in employees:
-
-        print("\n" + "-" * 40)
-
-        print(f"Employee ID : {employee['id']}")
-        print(f"Name        : {employee['name']}")
-        print(f"Age         : {employee['age']}")
-        print(f"Department  : {employee['department']}")
-        print(f"Position    : {employee['position']}")
-        print(f"Salary      : {employee['salary']}")
-        print(f"Email       : {employee['email']}")
-
-        print("-" * 40)
+        display_employee(employee)
 
     print(
         f"\nTotal Employees: {len(employees)}"
@@ -568,7 +837,7 @@ def view_all_employees(employees):
 
 
 # ==========================================
-# 9. SEARCH EMPLOYEE BY ID
+# 13. SEARCH EMPLOYEE BY ID
 # ==========================================
 
 def search_employee(employees):
@@ -595,17 +864,7 @@ def search_employee(employees):
 
             print("\nEmployee found successfully!")
 
-            print("-" * 40)
-
-            print(f"Employee ID : {employee['id']}")
-            print(f"Name        : {employee['name']}")
-            print(f"Age         : {employee['age']}")
-            print(f"Department  : {employee['department']}")
-            print(f"Position    : {employee['position']}")
-            print(f"Salary      : {employee['salary']}")
-            print(f"Email       : {employee['email']}")
-
-            print("-" * 40)
+            display_employee(employee)
 
             return
 
@@ -618,7 +877,7 @@ def search_employee(employees):
 
 
 # ==========================================
-# 10. UPDATE EMPLOYEE
+# 14. UPDATE EMPLOYEE
 # ==========================================
 
 def update_employee(employees):
@@ -695,6 +954,35 @@ def update_employee(employees):
             if new_email is not None:
                 employee["email"] = new_email
 
+            # Update date of joining
+            new_date = get_optional_date(
+                f"New date of joining "
+                f"[{employee.get('date_of_joining', NOT_RECORDED)}]: "
+            )
+
+            if new_date is not None:
+                employee["date_of_joining"] = new_date
+
+            # Update employment type
+            new_type = get_optional_choice(
+                f"New employment type "
+                f"[{employee.get('employment_type', NOT_SPECIFIED)}]: ",
+                EMPLOYMENT_TYPES
+            )
+
+            if new_type is not None:
+                employee["employment_type"] = new_type
+
+            # Update employment status
+            new_status = get_optional_choice(
+                f"New employment status "
+                f"[{employee.get('employment_status', NOT_SPECIFIED)}]: ",
+                EMPLOYMENT_STATUSES
+            )
+
+            if new_status is not None:
+                employee["employment_status"] = new_status
+
             # Save updated employee details
             if not save_employees(employees):
 
@@ -721,12 +1009,8 @@ def update_employee(employees):
             print("\nEmployee updated successfully!")
 
             print("\nUpdated Employee Details:")
-            print("-" * 40)
 
-            for key, value in employee.items():
-                print(f"{key.capitalize():12}: {value}")
-
-            print("-" * 40)
+            display_employee(employee)
 
             return
 
@@ -739,7 +1023,7 @@ def update_employee(employees):
 
 
 # ==========================================
-# 11. DELETE EMPLOYEE
+# 15. DELETE EMPLOYEE
 # ==========================================
 
 def delete_employee(employees):
@@ -761,17 +1045,11 @@ def delete_employee(employees):
 
             print("\nEmployee found!")
 
-            print("-" * 40)
-
-            print(f"Employee ID : {employee['id']}")
-            print(f"Name        : {employee['name']}")
-            print(f"Department  : {employee['department']}")
-            print(f"Position    : {employee['position']}")
-
-            print("-" * 40)
+            display_employee(employee)
 
             confirmation = input(
-                "\nAre you sure you want to delete this employee? (yes/no): "
+                "\nAre you sure you want to delete "
+                "this employee? (yes/no): "
             ).strip().casefold()
 
             if confirmation == "yes":
@@ -843,7 +1121,7 @@ def delete_employee(employees):
 
 
 # ==========================================
-# 12. FILTER EMPLOYEES
+# 16. FILTER EMPLOYEES
 # ==========================================
 
 def filter_employees(employees):
@@ -886,6 +1164,16 @@ def filter_employees(employees):
         "Maximum salary: "
     )
 
+    employment_type = get_optional_choice(
+        "Employment type: ",
+        EMPLOYMENT_TYPES
+    )
+
+    employment_status = get_optional_choice(
+        "Employment status: ",
+        EMPLOYMENT_STATUSES
+    )
+
     # Check whether at least one filter was provided
     filters = [
         name,
@@ -894,7 +1182,9 @@ def filter_employees(employees):
         min_age,
         max_age,
         min_salary,
-        max_salary
+        max_salary,
+        employment_type,
+        employment_status
     ]
 
     if all(value is None for value in filters):
@@ -933,7 +1223,10 @@ def filter_employees(employees):
         for employee in employees
 
         if (
-            (name is None or name.casefold() in employee["name"].casefold())
+            (
+                name is None
+                or name.casefold() in employee["name"].casefold()
+            )
 
             and (
                 department is None
@@ -964,6 +1257,18 @@ def filter_employees(employees):
                 max_salary is None
                 or employee["salary"] <= max_salary
             )
+
+            and (
+                employment_type is None
+                or employee.get("employment_type", NOT_SPECIFIED)
+                == employment_type
+            )
+
+            and (
+                employment_status is None
+                or employee.get("employment_status", NOT_SPECIFIED)
+                == employment_status
+            )
         )
     ]
 
@@ -987,18 +1292,7 @@ def filter_employees(employees):
     print("\n--- FILTER RESULTS ---")
 
     for employee in filtered_employees:
-
-        print("\n" + "-" * 40)
-
-        print(f"Employee ID : {employee['id']}")
-        print(f"Name        : {employee['name']}")
-        print(f"Age         : {employee['age']}")
-        print(f"Department  : {employee['department']}")
-        print(f"Position    : {employee['position']}")
-        print(f"Salary      : {employee['salary']}")
-        print(f"Email       : {employee['email']}")
-
-        print("-" * 40)
+        display_employee(employee)
 
     print(
         f"\nTotal Matching Employees: {len(filtered_employees)}"
@@ -1006,7 +1300,7 @@ def filter_employees(employees):
 
 
 # ==========================================
-# 13. EXPORT EMPLOYEES TO JSON
+# 17. EXPORT EMPLOYEES TO JSON
 # ==========================================
 
 def export_to_json(employees):
@@ -1073,7 +1367,7 @@ def export_to_json(employees):
 
 
 # ==========================================
-# 14. EXPORT EMPLOYEES TO CSV
+# 18. EXPORT EMPLOYEES TO CSV
 # ==========================================
 
 def export_to_csv(employees):
@@ -1108,7 +1402,10 @@ def export_to_csv(employees):
             "department",
             "position",
             "salary",
-            "email"
+            "email",
+            "date_of_joining",
+            "employment_type",
+            "employment_status"
         ]
 
         with open(
@@ -1152,7 +1449,7 @@ def export_to_csv(employees):
 
 
 # ==========================================
-# 15. MAIN APPLICATION
+# 19. MAIN APPLICATION
 # ==========================================
 
 def main():
@@ -1219,7 +1516,7 @@ def main():
 
 
 # ==========================================
-# 16. APPLICATION ENTRY POINT
+# 20. APPLICATION ENTRY POINT
 # ==========================================
 
 if __name__ == "__main__":
